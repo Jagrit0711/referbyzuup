@@ -192,7 +192,7 @@ export const adminExportReferrersCSV = createServerFn({ method: "POST" })
         post_tickets: postTickets,
         total_tickets: totalTickets,
       };
-    }));
+    });
 
     const header = ["email", "code", "direct_link", "created_at", "direct_tickets", "post_tickets", "total_tickets"].join(",");
     const csv = [header]
