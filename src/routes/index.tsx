@@ -22,6 +22,7 @@ function Index() {
   const [postUrl, setPostUrl] = useState("");
   const [platform, setPlatform] = useState<"instagram_story" | "x" | "linkedin">("instagram_story");
   const [submitting, setSubmitting] = useState(false);
+  const [dashboard, setDashboard] = useState<UserDashboard | null>(null);
 
   const link = code
     ? `${typeof window !== "undefined" ? window.location.origin : "https://refer.zuup.dev"}/r/${code}`
@@ -36,9 +37,8 @@ function Index() {
       setCode(res.code);
       toast.success("Your referral link is ready!");
       try {
-        const t = await fetchTickets({ data: { email } });
-        // @ts-ignore
-        setTickets(t.tickets ?? 0);
+        const d = await fetchTickets({ data: { email } });
+        setDashboard(d as UserDashboard);
       } catch {}
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to create referral link");
@@ -60,14 +60,16 @@ function Index() {
       await submit({ data: { email, platform, url: postUrl } });
       toast.success("Submitted! Pending verification.");
       setPostUrl("");
+      try {
+        const d = await fetchTickets({ data: { email } });
+        setDashboard(d as UserDashboard);
+      } catch {}
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to submit");
     } finally {
       setSubmitting(false);
     }
   };
-
-  const [tickets, setTickets] = useState<number | null>(null);
 
   return (
     <div className="min-h-screen text-foreground" style={{ background: "var(--gradient-bg)" }}>
@@ -127,29 +129,104 @@ function Index() {
             </Button>
           </form>
         ) : (
-          <div className="mx-auto mt-10 max-w-xl space-y-6">
-            <div className="rounded-xl border border-border bg-card p-5 text-left">
-              <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                <Link2 className="h-3.5 w-3.5" /> Your referral link
+          <div className="mx-auto mt-10 max-w-4xl space-y-6 text-left">
+            <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
+                <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <Link2 className="h-3.5 w-3.5" /> Your referral link
+                </div>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 truncate rounded-xl border border-border bg-background px-4 py-3 text-sm">
+                    {link}
+                  </code>
+                  <Button onClick={copy} size="icon" variant="secondary">
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Each click that lands on faraway.zuup.dev = <span className="text-primary font-semibold">1 ticket</span>.
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 truncate rounded-md bg-background px-3 py-2 text-sm">
-                  {link}
-                </code>
-                <Button onClick={copy} size="icon" variant="secondary">
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
-              <p className="mt-3 text-xs text-muted-foreground">
-                Each click that lands on faraway.zuup.dev = <span className="text-primary font-semibold">1 ticket</span>.
-              </p>
-              <div className="mt-2 text-sm">
-                <span className="text-muted-foreground">Your tickets: </span>
-                <span className="font-semibold text-primary">{tickets ?? "—"}</span>
+
+              <div className="rounded-2xl border border-primary/30 bg-primary/10 p-6">
+                <div className="text-xs font-medium uppercase tracking-wider text-primary/80">Current tickets</div>
+                <div className="mt-3 text-5xl font-black tracking-tight text-primary">
+                  {dashboard?.tickets ?? 0}
+                </div>
+                <div className="mt-2 text-sm text-muted-foreground">
+                  Direct clicks + verified posts
+                </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-5 text-left">
+            <div className="rounded-2xl border border-border bg-card p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold">Your submissions</div>
+                  <div className="text-xs text-muted-foreground">Status updates for every post you sent in.</div>
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {dashboard?.submissions?.length ? `${dashboard.submissions.length} item(s)` : "No submissions yet"}
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-border">
+                <table className="w-full text-sm">
+                  <thead className="bg-secondary text-left text-xs uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Platform</th>
+                      <th className="px-4 py-3">Link</th>
+                      <th className="px-4 py-3">Tickets</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Submitted</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(dashboard?.submissions ?? []).map((s) => (
+                      <tr key={s.id} className="border-t border-border">
+                        <td className="px-4 py-3 capitalize">{s.platform.replace("_", " ")}</td>
+                        <td className="px-4 py-3">
+                          <a
+                            href={s.url ?? "#"}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="break-all text-primary hover:underline"
+                          >
+                            {s.url ?? "—"}
+                          </a>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-primary">+{s.tickets}</td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs ${
+                              s.status === "verified"
+                                ? "bg-primary/20 text-primary"
+                                : s.status === "rejected"
+                                  ? "bg-destructive/20 text-destructive"
+                                  : "bg-secondary text-muted-foreground"
+                            }`}
+                          >
+                            {s.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {new Date(s.created_at).toLocaleDateString()}
+                        </td>
+                      </tr>
+                    ))}
+                    {(dashboard?.submissions ?? []).length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                          No post submissions yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-6">
               <div className="mb-3 text-sm font-semibold">Earn more tickets — submit a post</div>
               <div className="mb-4 grid grid-cols-3 gap-2">
                 {([
@@ -198,6 +275,18 @@ function Index() {
                 </span>
               </div>
             </div>
+
+            <div className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
+              If you think this is a mistake or want to challenge a decision, ping Jagrit on Slack:
+              <a
+                href="https://join.slack.com/t/zuupgroup/shared_invite/zt-3x4ni7dch-pZrIMWrngGrv_3I6nlkGdQ"
+                target="_blank"
+                rel="noreferrer"
+                className="ml-2 text-primary hover:underline"
+              >
+                Join Slack
+              </a>
+            </div>
           </div>
         )}
 
@@ -222,3 +311,17 @@ function Index() {
     </div>
   );
 }
+
+type UserDashboard = {
+  tickets: number;
+  code: string | null;
+  created_at: string | null;
+  submissions: Array<{
+    id: string;
+    platform: string;
+    url: string | null;
+    tickets: number;
+    status: string;
+    created_at: string;
+  }>;
+};

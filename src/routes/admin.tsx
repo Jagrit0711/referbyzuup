@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { adminLogin, adminStats, adminUpdateSubmission, adminExportSubmissionsCSV } from "@/lib/referrals.functions";
+import { adminLogin, adminStats, adminUpdateSubmission, adminExportReferrersCSV } from "@/lib/referrals.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,7 +17,7 @@ type Stats = Awaited<ReturnType<typeof adminStats>>;
 function AdminPage() {
   const login = useServerFn(adminLogin);
   const fetchStats = useServerFn(adminStats);
-  const exportCsv = useServerFn(adminExportSubmissionsCSV);
+  const exportCsv = useServerFn(adminExportReferrersCSV);
   const updateSub = useServerFn(adminUpdateSubmission);
   const [page, setPage] = useState<number>(1);
   const [token, setToken] = useState<string | null>(null);
@@ -170,7 +170,7 @@ function AdminPage() {
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = "submissions.csv";
+                  a.download = "referrers.csv";
                   document.body.appendChild(a);
                   a.click();
                   a.remove();
