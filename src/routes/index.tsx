@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { createReferral, submitPost } from "@/lib/referrals.functions";
+import { createReferral, submitPost, getReferrerTickets } from "@/lib/referrals.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const create = useServerFn(createReferral);
   const submit = useServerFn(submitPost);
+  const fetchTickets = useServerFn(getReferrerTickets);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -34,8 +35,13 @@ function Index() {
       const res = await create({ data: { email } });
       setCode(res.code);
       toast.success("Your referral link is ready!");
-    } catch {
-      toast.error("Please enter a valid email");
+      try {
+        const t = await fetchTickets({ data: { email } });
+        // @ts-ignore
+        setTickets(t.tickets ?? 0);
+      } catch {}
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to create referral link");
     } finally {
       setLoading(false);
     }
@@ -60,6 +66,8 @@ function Index() {
       setSubmitting(false);
     }
   };
+
+  const [tickets, setTickets] = useState<number | null>(null);
 
   return (
     <div className="min-h-screen text-foreground" style={{ background: "var(--gradient-bg)" }}>
@@ -135,6 +143,10 @@ function Index() {
               <p className="mt-3 text-xs text-muted-foreground">
                 Each click that lands on faraway.zuup.dev = <span className="text-primary font-semibold">1 ticket</span>.
               </p>
+              <div className="mt-2 text-sm">
+                <span className="text-muted-foreground">Your tickets: </span>
+                <span className="font-semibold text-primary">{tickets ?? "—"}</span>
+              </div>
             </div>
 
             <div className="rounded-xl border border-border bg-card p-5 text-left">

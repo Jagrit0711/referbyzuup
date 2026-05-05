@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { adminLogin, adminStats, adminUpdateSubmission } from "@/lib/referrals.functions";
+import { adminLogin, adminStats, adminUpdateSubmission, adminExportSubmissionsCSV } from "@/lib/referrals.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,7 +17,9 @@ type Stats = Awaited<ReturnType<typeof adminStats>>;
 function AdminPage() {
   const login = useServerFn(adminLogin);
   const fetchStats = useServerFn(adminStats);
+  const exportCsv = useServerFn(adminExportSubmissionsCSV);
   const updateSub = useServerFn(adminUpdateSubmission);
+  const [page, setPage] = useState<number>(1);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -154,14 +156,41 @@ function AdminPage() {
           </table>
         </div>
 
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Post submissions
-        </h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Post submissions</h2>
+          <div className="flex items-center gap-2">
+            <div className="text-xs text-muted-foreground">Showing {Math.min(((page - 1) * 50) + 1, (stats?.submissions?.length ?? 0))}-{Math.min(page * 50, (stats?.submissions?.length ?? 0))} of {stats?.submissions?.length ?? 0}</div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  const res = await exportCsv({ data: { token: token! } });
+                  const blob = new Blob([res.csv], { type: "text/csv" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "submissions.csv";
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  URL.revokeObjectURL(url);
+                  toast.success("CSV exported");
+                } catch (err) {
+                  toast.error("Export failed");
+                }
+              }}
+            >
+              Export CSV
+            </Button>
+          </div>
+        </div>
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-secondary text-left text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Platform</th>
+                <th className="px-4 py-3">Email</th>
                 <th className="px-4 py-3">URL</th>
                 <th className="px-4 py-3">Tickets</th>
                 <th className="px-4 py-3">Status</th>
@@ -169,9 +198,10 @@ function AdminPage() {
               </tr>
             </thead>
             <tbody>
-              {(stats?.submissions ?? []).map((s) => (
+              {((stats?.submissions ?? []).slice((page - 1) * 50, page * 50)).map((s) => (
                 <tr key={s.id} className="border-t border-border">
                   <td className="px-4 py-3 capitalize">{s.platform.replace("_", " ")}</td>
+                  <td className="px-4 py-3">{s.email ?? "—"}</td>
                   <td className="px-4 py-3">
                     <a
                       href={s.url ?? "#"}
@@ -229,6 +259,18 @@ function AdminPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="mt-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setPage(Math.max(1, page - 1))}>
+              Previous
+            </Button>
+            <div className="text-sm text-muted-foreground">Page {page}</div>
+            <Button size="sm" variant="ghost" onClick={() => setPage(page + 1)}>
+              Next
+            </Button>
+          </div>
+          <div className="text-sm text-muted-foreground">Items per page: 50</div>
         </div>
       </main>
     </div>

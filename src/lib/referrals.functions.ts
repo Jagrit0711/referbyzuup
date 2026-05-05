@@ -82,7 +82,7 @@ export const adminStats = createServerFn({ method: "POST" })
       .select("referrer_id");
     const subs = await supabaseAdmin
       .from("submissions")
-      .select("id, referrer_id, platform, url, tickets, status, created_at")
+      .select("id, referrer_id, platform, url, tickets, status, created_at, referrers(email)")
       .order("created_at", { ascending: false });
 
     const counts = new Map<string, number>();
@@ -106,12 +106,23 @@ export const adminStats = createServerFn({ method: "POST" })
       clicks: counts.get(r.id) ?? 0,
       tickets: ticketsByRef.get(r.id) ?? 0,
     }));
+    const mappedSubs = (subs.data ?? []).map((s: any) => ({
+      id: s.id,
+      referrer_id: s.referrer_id,
+      platform: s.platform,
+      url: s.url,
+      tickets: s.tickets,
+      status: s.status,
+      created_at: s.created_at,
+      email: s.referrers?.email ?? null,
+    }));
+
     return {
       totalReferrers: rows.length,
       totalClicks: clicks.data?.length ?? 0,
       totalTickets: Array.from(ticketsByRef.values()).reduce((a, b) => a + b, 0),
       rows,
-      submissions: subs.data ?? [],
+      submissions: mappedSubs,
     };
   });
 
@@ -129,6 +140,61 @@ export const adminUpdateSubmission = createServerFn({ method: "POST" })
     if (!data.token.startsWith("zuup-admin-")) throw new Error("Unauthorized");
     await supabaseAdmin.from("submissions").update({ status: data.status }).eq("id", data.id);
     return { ok: true };
+  });
+
+export const adminExportSubmissionsCSV = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ token: z.string() }).parse(input))
+  .handler(async ({ data }) => {
+    if (!data.token.startsWith("zuup-admin-")) throw new Error("Unauthorized");
+    const subs = await supabaseAdmin
+      .from("submissions")
+      .select("id, referrer_id, platform, url, tickets, status, created_at, referrers(email)")
+      .order("created_at", { ascending: false });
+
+    const rows = (subs.data ?? []).map((s: any) => ({
+      email: s.referrers?.email ?? "",
+      platform: s.platform,
+      url: s.url ?? "",
+      tickets: s.tickets ?? 0,
+      status: s.status ?? "",
+      created_at: s.created_at ?? "",
+    }));
+
+    const escape = (v: any) => {
+      if (v == null) return "";
+      const str = String(v);
+      if (str.includes(",") || str.includes('\n') || str.includes('"')) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    };
+
+    const header = ["email", "platform", "url", "tickets", "status", "created_at"].join(",");
+    const csv = [header]
+      .concat(rows.map((r) => [r.email, r.platform, r.url, r.tickets, r.status, r.created_at].map(escape).join(",")))
+      .join("\n");
+
+    return { csv };
+  });
+
+export const getReferrerTickets = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ email: z.string().email().max(255) }).parse(input))
+  .handler(async ({ data }) => {
+    const email = data.email.toLowerCase().trim();
+    const ref = await supabaseAdmin.from("referrers").select("id").eq("email", email).maybeSingle();
+    if (!ref.data?.id) return { tickets: 0 };
+    const refId = ref.data.id;
+
+    const clicks = await supabaseAdmin.from("referral_clicks").select("id").eq("referrer_id", refId);
+    const subs = await supabaseAdmin
+      .from("submissions")
+      .select("tickets, status")
+      .eq("referrer_id", refId)
+      .in("status", ["verified"]);
+
+    const clickTickets = (clicks.data ?? []).length;
+    const subTickets = (subs.data ?? []).reduce((a: number, s: any) => a + (s.tickets ?? 0), 0);
+    return { tickets: clickTickets + subTickets };
   });
 
 export const trackReferralClick = createServerFn({ method: "POST" })
