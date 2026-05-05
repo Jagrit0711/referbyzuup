@@ -1,25 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
-
-const trackAndRedirect = createServerFn({ method: "GET" })
-  .inputValidator((input: unknown) => z.object({ code: z.string() }).parse(input))
-  .handler(async ({ data }) => {
-    const ref = await supabaseAdmin
-      .from("referrers")
-      .select("id")
-      .eq("code", data.code)
-      .maybeSingle();
-    if (ref.data?.id) {
-      await supabaseAdmin.from("referral_clicks").insert({ referrer_id: ref.data.id });
-    }
-    return { ok: true };
-  });
+import { trackReferralClick } from "@/lib/referrals.functions";
 
 export const Route = createFileRoute("/r/$code")({
   loader: async ({ params }) => {
-    await trackAndRedirect({ data: { code: params.code } }).catch(() => {});
+    await trackReferralClick({ data: { code: params.code } }).catch(() => {});
     return { code: params.code };
   },
   component: RedirectPage,

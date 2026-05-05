@@ -130,3 +130,17 @@ export const adminUpdateSubmission = createServerFn({ method: "POST" })
     await supabaseAdmin.from("submissions").update({ status: data.status }).eq("id", data.id);
     return { ok: true };
   });
+
+export const trackReferralClick = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ code: z.string() }).parse(input))
+  .handler(async ({ data }) => {
+    const ref = await supabaseAdmin
+      .from("referrers")
+      .select("id")
+      .eq("code", data.code)
+      .maybeSingle();
+    if (ref.data?.id) {
+      await supabaseAdmin.from("referral_clicks").insert({ referrer_id: ref.data.id });
+    }
+    return { ok: true };
+  });
