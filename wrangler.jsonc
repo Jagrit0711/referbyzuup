@@ -10,5 +10,13 @@
       "zone_name": "zuup.dev",
       "custom_domain": true
     }
-  ]
+  ],
+  "vars": {
+    "SUPABASE_PROJECT_ID": "qnapwukqhybziduhzpow",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_D4jrZfP258rb3z4zrCPsAQ__OAA2Pai",
+    "SUPABASE_URL": "https://qnapwukqhybziduhzpow.supabase.co",
+    "VITE_SUPABASE_PROJECT_ID": "qnapwukqhybziduhzpow",
+    "VITE_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_D4jrZfP258rb3z4zrCPsAQ__OAA2Pai",
+    "VITE_SUPABASE_URL": "https://qnapwukqhybziduhzpow.supabase.co"
+  }
 }
