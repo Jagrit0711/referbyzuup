@@ -4,4 +4,11 @@
   "compatibility_date": "2025-09-24",
   "compatibility_flags": ["nodejs_compat"],
   "main": "@tanstack/react-start/server-entry",
+  "routes": [
+    {
+      "pattern": "refer.zuup.dev",
+      "zone_name": "zuup.dev",
+      "custom_domain": true
+    }
+  ]
 }
