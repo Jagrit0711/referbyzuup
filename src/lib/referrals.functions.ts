@@ -2,6 +2,50 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
+function getAdminSigningSecret(): string {
+  const secret = process.env.ADMIN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) throw new Error("Server admin signing secret is not configured");
+  return secret;
+}
+
+async function signAdminToken(email: string): Promise<string> {
+  const exp = Date.now() + 1000 * 60 * 60 * 12; // 12h
+  const payload = btoa(JSON.stringify({ email, exp }));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(getAdminSigningSecret()),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sigBuf = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload));
+  const sig = Array.from(new Uint8Array(sigBuf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `${payload}.${sig}`;
+}
+
+async function verifyAdminToken(token: string): Promise<void> {
+  const parts = token.split(".");
+  if (parts.length !== 2) throw new Error("Unauthorized");
+  const [payload, sigHex] = parts;
+  if (!payload || !sigHex || !/^[0-9a-f]+$/i.test(sigHex) || sigHex.length % 2 !== 0) {
+    throw new Error("Unauthorized");
+  }
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(getAdminSigningSecret()),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+  const sigBytes = new Uint8Array(sigHex.match(/[\da-f]{2}/gi)!.map((h) => parseInt(h, 16)));
+  const valid = await crypto.subtle.verify("HMAC", key, sigBytes, new TextEncoder().encode(payload));
+  if (!valid) throw new Error("Unauthorized");
+  const parsed = JSON.parse(atob(payload)) as { email?: string; exp?: number };
+  if (!parsed.exp || Date.now() > parsed.exp) throw new Error("Session expired");
+}
+
 function genCode() {
   return Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6);
 }
@@ -61,10 +105,15 @@ export const adminLogin = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const email = data.email.trim().toLowerCase();
-    const password = data.password.trim();
-    const ok = email === "jagrit@zuup.dev" && password === "110034@jag";
+    const password = data.password;
+    const configuredEmail = (process.env.ADMIN_EMAIL || "jagrit@zuup.dev").trim().toLowerCase();
+    const configuredPassword = process.env.ADMIN_PASSWORD;
+    if (!configuredPassword) {
+      throw new Error("ADMIN_PASSWORD is not configured on the server");
+    }
+    const ok = email === configuredEmail && password === configuredPassword;
     if (!ok) throw new Error("Invalid credentials");
-    return { token: "zuup-admin-" + Date.now() };
+    return { token: await signAdminToken(email) };
   });
 
 export const adminStats = createServerFn({ method: "POST" })
@@ -72,7 +121,7 @@ export const adminStats = createServerFn({ method: "POST" })
     z.object({ token: z.string() }).parse(input),
   )
   .handler(async ({ data }) => {
-    if (!data.token.startsWith("zuup-admin-")) throw new Error("Unauthorized");
+    await verifyAdminToken(data.token);
     const referrers = await supabaseAdmin
       .from("referrers")
       .select("id, email, code, created_at")
@@ -137,7 +186,7 @@ export const adminUpdateSubmission = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    if (!data.token.startsWith("zuup-admin-")) throw new Error("Unauthorized");
+    await verifyAdminToken(data.token);
     await supabaseAdmin.from("submissions").update({ status: data.status }).eq("id", data.id);
     return { ok: true };
   });
@@ -145,7 +194,7 @@ export const adminUpdateSubmission = createServerFn({ method: "POST" })
 export const adminExportReferrersCSV = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ token: z.string() }).parse(input))
   .handler(async ({ data }) => {
-    if (!data.token.startsWith("zuup-admin-")) throw new Error("Unauthorized");
+    await verifyAdminToken(data.token);
     const referrers = await supabaseAdmin
       .from("referrers")
       .select("id, email, code, created_at")
