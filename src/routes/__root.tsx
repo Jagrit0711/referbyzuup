@@ -78,6 +78,17 @@ function RootComponent() {
       "background:#ff3366;color:white;padding:6px 12px;border-radius:6px;font-weight:bold;font-size:14px;",
     );
   }, []);
-  return <Outlet />;
+  return (
+    <main className="min-h-screen bg-[#08090d] px-6 py-16 text-white sm:px-10">
+      <div className="mx-auto flex min-h-[70vh] max-w-3xl items-center">
+        <section className="w-full rounded-[2rem] border border-[#ff3d7f]/35 bg-[radial-gradient(circle_at_12%_0%,rgba(255,61,127,.18),transparent_42%),#11131b] p-8 shadow-[0_24px_90px_rgba(0,0,0,.45)] sm:p-14">
+          <p className="text-xs font-bold uppercase tracking-[.24em] text-[#ff8eb5]">Zuup Refer</p>
+          <h1 className="mt-5 max-w-xl text-4xl font-semibold tracking-[-.04em] sm:text-6xl">We’re rebuilding this service.</h1>
+          <p className="mt-5 max-w-xl text-base leading-7 text-white/65 sm:text-lg">Referral links are paused while we move the experience into the current Zuup identity and privacy system. No referral records are being deleted.</p>
+          <a href="https://zuup.dev/services" className="mt-8 inline-flex rounded-xl bg-[#ff3d7f] px-5 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5">Explore Zuup services</a>
+        </section>
+      </div>
+    </main>
+  );
 }
 
